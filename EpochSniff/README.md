@@ -35,8 +35,12 @@ Restart the client (not just `/reload`) when adding a new addon.
 4. Copy `WTF/Account/<ACCOUNT>/SavedVariables/EpochSniff.lua` — it is plain Lua —
    and paste it to whoever is writing the DBM mod (or open an issue/PR with it).
 
-Slash commands: `/sniff on | off | clear | count` (default state is **off**; the login
-message reminds you).
+Slash commands: `/sniff on | off | clear | count | debug` (default state is **off**; the
+login message reminds you). `/sniff debug` additionally prints every raw
+`COMBAT_LOG_EVENT_UNFILTERED` payload to chat — use it only briefly to diagnose an
+error, since it is very spammy. Errors are counted and the offending raw payload is
+kept in `EpochSniffDB.lastErrorArgs`, so it survives into the exported file;
+`/sniff count` prints both.
 
 ## What gets recorded
 

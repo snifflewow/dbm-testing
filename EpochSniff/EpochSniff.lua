@@ -59,11 +59,27 @@ local function handleEvent(ev, ...)
 	end
 end
 
+local function dumpArgs(...)
+	local n = select("#", ...)
+	local parts = {}
+	for i = 1, n do
+		local v = select(i, ...)
+		parts[i] = tostring(v) .. " (" .. type(v) .. ")"
+	end
+	return table.concat(parts, " | ")
+end
+
 f:SetScript("OnEvent", function(_, ev, ...)
+	if EpochSniffDB.debug and ev == "COMBAT_LOG_EVENT_UNFILTERED" then
+		-- raw payload dump: timestamp|subEvent|... in event order
+		print(("[sniff-raw] %s :: %s"):format(tostring(select(2, ...)), dumpArgs(...)))
+	end
 	local ok, err = pcall(handleEvent, ev, ...)
 	if not ok then
 		EpochSniffDB.errors = (EpochSniffDB.errors or 0) + 1
 		EpochSniffDB.lastError = tostring(err)
+		-- keep the offending raw args in the export so we can see exactly what broke it
+		EpochSniffDB.lastErrorArgs = ev .. " :: " .. dumpArgs(...)
 		print("EpochSniff error #" .. EpochSniffDB.errors .. ": " .. tostring(err))
 	end
 end)
@@ -87,7 +103,11 @@ SlashCmdList["EPOCHSNIFF"] = function(msg)
 		count()
 		if EpochSniffDB.errors then
 			print(("EpochSniff: %d errors, last: %s"):format(EpochSniffDB.errors, tostring(EpochSniffDB.lastError)))
+			print("args: " .. tostring(EpochSniffDB.lastErrorArgs))
 		end
+	elseif msg == "debug" then
+		EpochSniffDB.debug = not EpochSniffDB.debug
+		print("EpochSniff: debug " .. (EpochSniffDB.debug and "ON (raw combat-log payloads to chat)" or "OFF"))
 	elseif msg == "copy" or msg == "" then
 		count()
 		print("EpochSniff: /reload, then copy WTF/Account/<ACCOUNT>/SavedVariables/EpochSniff.lua")

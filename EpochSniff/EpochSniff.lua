@@ -8,14 +8,8 @@ local f = CreateFrame("Frame")
 EpochSniffDB = EpochSniffDB or {events = {}, enabled = false} -- default OFF; /sniff on before a pull
 
 local function cidFromGUID(guid)
-	return guid and tonumber(guid:sub(8, 12), 16) or 0
-end
-
-local function nameFromGUID(guid)
-	if not guid then return end
-	local t = {strsplit("-", guid)}
-	-- player GUIDs have no creature id; just return the raw guid
-	return t[1]
+	if type(guid) ~= "string" then return 0 end
+	return tonumber(guid:sub(8, 12), 16) or 0
 end
 
 local function record(entry)

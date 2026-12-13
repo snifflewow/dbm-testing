@@ -91,7 +91,15 @@ SlashCmdList["EPOCHSNIFF"] = function(msg)
 		print("EpochSniff: recording OFF")
 	elseif msg == "clear" then
 		EpochSniffDB.events = {}
-		print("EpochSniff: cleared")
+		EpochSniffDB.errors = nil
+		EpochSniffDB.lastError = nil
+		EpochSniffDB.lastErrorArgs = nil
+		if EpochSniffDB.selftestFrame then
+			EpochSniffDB.selftestFrame:UnregisterAllEvents()
+			EpochSniffDB.selftestFrame = nil
+		end
+		EpochSniffDB.selftest = nil
+		print("EpochSniff: cleared (events, errors, selftest)")
 	elseif msg == "count" then
 		count()
 		if EpochSniffDB.errors then

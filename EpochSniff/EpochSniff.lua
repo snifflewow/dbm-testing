@@ -5,7 +5,7 @@
 
 local f = CreateFrame("Frame")
 
-EpochSniffDB = EpochSniffDB or {events = {}, enabled = true}
+EpochSniffDB = EpochSniffDB or {events = {}, enabled = false} -- default OFF; /sniff on before a pull
 
 local function cidFromGUID(guid)
 	return guid and tonumber(guid:sub(8, 12), 16) or 0
@@ -86,5 +86,8 @@ local login = CreateFrame("Frame")
 login:RegisterEvent("PLAYER_ENTERING_WORLD")
 login:SetScript("OnEvent", function()
 	print(("EpochSniff: zone=%s mapId=%s — set X-DBM-Mod-MapID in the DBM toc to this number if different"):format(GetRealZoneText(), tostring(GetCurrentMapAreaID())))
+	if not EpochSniffDB.enabled then
+		print("EpochSniff: recording is OFF — /sniff on before a boss pull, /sniff off after")
+	end
 	login:UnregisterAllEvents()
 end)

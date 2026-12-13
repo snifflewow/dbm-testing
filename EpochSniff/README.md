@@ -22,7 +22,11 @@ Restart the client (not just `/reload`) when adding a new addon.
 1. Log in. On entering the world it prints `zone=... mapId=...` — if you are inside
    an instance whose map ID differs from the DBM toc's `X-DBM-Mod-MapID`, update the
    toc with the printed number.
-2. Fight the boss/encounter you want data for. Recording starts automatically.
+2. Recording is **off by default**. Right before the pull:
+   ```
+   /sniff on
+   ```
+   Fight the boss/encounter you want data for.
 3. When done:
    ```
    /sniff off
@@ -31,7 +35,8 @@ Restart the client (not just `/reload`) when adding a new addon.
 4. Copy `WTF/Account/<ACCOUNT>/SavedVariables/EpochSniff.lua` — it is plain Lua —
    and paste it to whoever is writing the DBM mod (or open an issue/PR with it).
 
-Slash commands: `/sniff on | off | clear | count`
+Slash commands: `/sniff on | off | clear | count` (default state is **off**; the login
+message reminds you).
 
 ## What gets recorded
 

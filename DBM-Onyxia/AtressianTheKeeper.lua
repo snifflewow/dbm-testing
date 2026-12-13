@@ -13,7 +13,8 @@ local DRAGONKIN_SORCERY_CD2 = 100
 
 local SUMMON_DRAGONKIN_ID = 150121
 local SUMMON_DRAGONKIN_TRIGGER_ID = 150126
-local SUMMON_DRAGONKIN_CD = 50
+local SUMMON_DRAGONKIN_CD = 60 -- Epoch: repeat summons are 60s apart (was 28-40s on reference)
+local MAGMAWEAVER_DEATH_DELAY = 80 -- Epoch: Atressian waits 80s after the first Magmaweaver dies before the second summon
 
 local ARCANE_DECIMATE_ID = 150040
 local ARCANE_DECIMATE_CAST_TIME = 2
@@ -66,6 +67,7 @@ local manaGemsTimer				= mod:NewCDTimer(DRAGONKIN_SORCERY_CD, DRAGONKIN_SORCERY_
 
 local summonDragonkinWarn		= mod:NewSpecialWarningSwitch(SUMMON_DRAGONKIN_ID, nil, nil, nil, 1, 2)
 local summonDragonkinTimer		= mod:NewCDTimer(SUMMON_DRAGONKIN_CD, SUMMON_DRAGONKIN_ID, nil, nil, nil, 1)
+local summonDragonkinAfterDeathTimer	= mod:NewTimer(MAGMAWEAVER_DEATH_DELAY, L.TimerSummonAfterMagmaweaver, nil, nil, nil, 1)
 
 local arcaneDecimateWarn		= mod:NewTargetNoFilterAnnounce(ARCANE_DECIMATE_ID, 2)
 local arcaneDecimateSay			= mod:NewYell(ARCANE_DECIMATE_ID)
@@ -219,6 +221,10 @@ function mod:UNIT_DIED(args)
 		collpaseLairCastTimer:Stop()
 		if self.Options.InfoFrame then
 			DBM.InfoFrame:Hide()
+		end
+		-- Epoch: Atressian waits 80s after the first Magmaweaver dies before the second summon
+		if self:AntiSpam(2, 2) then
+			summonDragonkinAfterDeathTimer:Start()
 		end
 	end
 end

@@ -26,7 +26,8 @@ L:SetGeneralLocalization({
 })
 
 L:SetMiscLocalization({
-	ImplodeExplodeTimer = "Implode/Explode CD"
+	ImplodeExplodeTimer = "Implode/Explode CD",
+	TimerSummonAfterMagmaweaver = "Second Magmaweaver summon"
 })
 
 --------------

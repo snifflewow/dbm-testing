@@ -1,0 +1,5 @@
+## Interface: 30300
+## Title: EpochSniff
+## Notes: Records combat log spells and monster yells to SavedVariables for DBM mod development
+## SavedVariables: EpochSniffDB
+EpochSniff.lua

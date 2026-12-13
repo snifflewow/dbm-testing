@@ -1,0 +1,27 @@
+## Interface: 30300
+## Title:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0Molten Core|r
+## LoadOnDemand: 1
+## RequiredDeps: DBM-Core
+## SavedVariables: DBMMoltenCore_AllSavedVars
+## SavedVariablesPerCharacter: DBMMoltenCore_SavedStats
+## X-DBM-Mod: 1
+## X-DBM-Mod-Type: RAID
+## X-DBM-Mod-Category: Classic
+## X-DBM-StatTypes: normal
+## X-DBM-Mod-Sort: 1107
+## X-DBM-Mod-MapID: 409
+## X-DBM-Mod-Name: Molten Core
+## X-DBM-Mod-LoadZone: Molten Core
+
+localization.en.lua
+
+Lucifron.lua
+Magmadar.lua
+Gehennas.lua
+Garr.lua
+BaronGeddon.lua
+Shazzrah.lua
+Sulfuron.lua
+Golemagg.lua
+Majordomo.lua
+Ragnaros.lua

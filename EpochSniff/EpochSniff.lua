@@ -1,0 +1,90 @@
+-- EpochSniff: records combat-log spell events and monster yells/emotes into
+-- EpochSniffDB (SavedVariables). After a fight, /reload and copy
+-- WTF/Account/<ACCOUNT>/SavedVariables/EpochSniff.lua — it is plain Lua.
+-- Slash commands: /sniff on|off|clear|count|copy
+
+local f = CreateFrame("Frame")
+
+EpochSniffDB = EpochSniffDB or {events = {}, enabled = true}
+
+local function cidFromGUID(guid)
+	return guid and tonumber(guid:sub(8, 12), 16) or 0
+end
+
+local function nameFromGUID(guid)
+	if not guid then return end
+	local t = {strsplit("-", guid)}
+	-- player GUIDs have no creature id; just return the raw guid
+	return t[1]
+end
+
+local function record(entry)
+	entry.t = date("%H:%M:%S")
+	tinsert(EpochSniffDB.events, entry)
+end
+
+f:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+f:RegisterEvent("CHAT_MSG_MONSTER_YELL")
+f:RegisterEvent("CHAT_MSG_MONSTER_EMOTE")
+f:RegisterEvent("CHAT_MSG_RAID_BOSS_EMOTE")
+f:RegisterEvent("UNIT_DIED")
+
+f:SetScript("OnEvent", function(_, ev, ...)
+	if not EpochSniffDB.enabled then return end
+	if ev == "COMBAT_LOG_EVENT_UNFILTERED" then
+		-- 3.3.5a payload: timestamp, subEvent, hideCaster, srcGUID, srcName, srcFlags, srcFlags2,
+		-- dstGUID, dstName, dstFlags, dstFlags2, spellId, spellName, spellSchool, ...
+		local _, sub, _, srcGUID, srcName, _, _, dstGUID, dstName, _, _, spellId, spellName = ...
+		if sub:find("^SPELL_") or sub:find("^RANGE_") or sub:find("^SWING_") or sub == "UNIT_DIED" then
+			record({
+				ev = sub,
+				spellId = spellId,
+				spellName = spellName,
+				src = srcName,
+				srcCId = cidFromGUID(srcGUID),
+				dst = dstName,
+				dstCId = cidFromGUID(dstGUID),
+				zone = GetRealZoneText(),
+				mapId = GetCurrentMapAreaID(),
+			})
+		end
+	elseif ev == "UNIT_DIED" then
+		local _, _, _, guid, name = ...
+		record({ev = "UNIT_DIED", dst = name, dstCId = cidFromGUID(guid), zone = GetRealZoneText(), mapId = GetCurrentMapAreaID()})
+	else -- yells / emotes
+		local msg, sender = ...
+		record({ev = ev, msg = msg, src = sender, zone = GetRealZoneText(), mapId = GetCurrentMapAreaID()})
+	end
+end)
+
+local function count()
+	print(("EpochSniff: %d events recorded (enabled=%s)"):format(#EpochSniffDB.events, tostring(EpochSniffDB.enabled)))
+end
+
+SlashCmdList["EPOCHSNIFF"] = function(msg)
+	msg = (msg or ""):lower():trim()
+	if msg == "on" then
+		EpochSniffDB.enabled = true
+		print("EpochSniff: recording ON")
+	elseif msg == "off" then
+		EpochSniffDB.enabled = false
+		print("EpochSniff: recording OFF")
+	elseif msg == "clear" then
+		EpochSniffDB.events = {}
+		print("EpochSniff: cleared")
+	elseif msg == "count" then
+		count()
+	elseif msg == "copy" or msg == "" then
+		count()
+		print("EpochSniff: /reload, then copy WTF/Account/<ACCOUNT>/SavedVariables/EpochSniff.lua")
+	end
+end
+SLASH_EPOCHSNIFF1 = "/sniff"
+
+-- auto-print map id once on login so the toc X-DBM-Mod-MapID can be set
+local login = CreateFrame("Frame")
+login:RegisterEvent("PLAYER_ENTERING_WORLD")
+login:SetScript("OnEvent", function()
+	print(("EpochSniff: zone=%s mapId=%s — set X-DBM-Mod-MapID in the DBM toc to this number if different"):format(GetRealZoneText(), tostring(GetCurrentMapAreaID())))
+	login:UnregisterAllEvents()
+end)

@@ -25,6 +25,14 @@ L:SetGeneralLocalization({
 	name = "Atressian"
 })
 
+L:SetWarningLocalization({
+	WarnPyroblast = "Pyroblast - interrupt"
+})
+
+L:SetOptionLocalization({
+	WarnPyroblast = "Announce interruptable Pyroblast"
+})
+
 L:SetMiscLocalization({
 	ImplodeExplodeTimer = "Implode/Explode CD",
 	TimerSummonAfterMagmaweaver = "Second Magmaweaver summon"

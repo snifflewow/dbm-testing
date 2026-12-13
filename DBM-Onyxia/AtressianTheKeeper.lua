@@ -1,8 +1,8 @@
 local mod	= DBM:NewMod("Atressian", "DBM-Onyxia")
 local L		= mod:GetLocalizedStrings()
 
--- local PYROBLAST_ID = 150038
--- local PYROBLAST_CAST_TIME = 6
+local PYROBLAST_ID = 150038
+local PYROBLAST_CAST_TIME = 3.5 -- Epoch Dec patch notes: 3.5s cast, interruptible, 50% less damage
 
 local SUMMON_DRAGONFIRE_ID = 150041
 
@@ -52,7 +52,7 @@ mod:SetUsedIcons(6, 8)
 mod:RegisterCombat("combat")
 
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_START 150053 150121 150040 150123 150063 150049 150118 150120",
+	"SPELL_CAST_START 150038 150053 150121 150040 150123 150063 150049 150118 150120",
 	"SPELL_CAST_SUCCESS 150126 150127",
 	"SPELL_SUMMON 150041",
 	-- "SPELL_AURA_REMOVED 150144",
@@ -68,6 +68,9 @@ local manaGemsTimer				= mod:NewCDTimer(DRAGONKIN_SORCERY_CD, DRAGONKIN_SORCERY_
 local summonDragonkinWarn		= mod:NewSpecialWarningSwitch(SUMMON_DRAGONKIN_ID, nil, nil, nil, 1, 2)
 local summonDragonkinTimer		= mod:NewCDTimer(SUMMON_DRAGONKIN_CD, SUMMON_DRAGONKIN_ID, nil, nil, nil, 1)
 local summonDragonkinAfterDeathTimer	= mod:NewTimer(MAGMAWEAVER_DEATH_DELAY, L.TimerSummonAfterMagmaweaver, nil, nil, nil, 1)
+
+local pyroblastWarn				= mod:NewSpecialWarningInterrupt(PYROBLAST_ID, nil, nil, nil, 1, 2)
+local pyroblastCastTimer		= mod:NewCastTimer(PYROBLAST_CAST_TIME, PYROBLAST_ID, nil, nil, nil, 2)
 
 local arcaneDecimateWarn		= mod:NewTargetNoFilterAnnounce(ARCANE_DECIMATE_ID, 2)
 local arcaneDecimateSay			= mod:NewYell(ARCANE_DECIMATE_ID)
@@ -145,7 +148,10 @@ function mod:OnCombatEnd()
 end
 
 function mod:SPELL_CAST_START(args)
-	if args.spellId == DRAGONKIN_SORCERY_ID then
+	if args.spellId == PYROBLAST_ID then
+		pyroblastWarn:Show(args.sourceName)
+		pyroblastCastTimer:Start()
+	elseif args.spellId == DRAGONKIN_SORCERY_ID then
 		manaGemsWarn:Show()
 		manaGemsWarn:Play("mobsoon")
 		summonDragonkinTimer:Start()

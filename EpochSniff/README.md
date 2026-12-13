@@ -35,12 +35,19 @@ Restart the client (not just `/reload`) when adding a new addon.
 4. Copy `WTF/Account/<ACCOUNT>/SavedVariables/EpochSniff.lua` — it is plain Lua —
    and paste it to whoever is writing the DBM mod (or open an issue/PR with it).
 
-Slash commands: `/sniff on | off | clear | count | debug` (default state is **off**; the
-login message reminds you). `/sniff debug` additionally prints every raw
-`COMBAT_LOG_EVENT_UNFILTERED` payload to chat — use it only briefly to diagnose an
-error, since it is very spammy. Errors are counted and the offending raw payload is
-kept in `EpochSniffDB.lastErrorArgs`, so it survives into the exported file;
-`/sniff count` prints both.
+Slash commands: `/sniff on | off | clear | count | debug | dump | test | testresult`
+(default state is **off**; the login message reminds you).
+
+- `/sniff debug` prints every raw `COMBAT_LOG_EVENT_UNFILTERED` payload to chat —
+  spammy, use briefly to diagnose an error. Errors are also counted and the offending
+  raw payload kept in `EpochSniffDB.lastErrorArgs` (survives into the export);
+  `/sniff count` prints both.
+- `/sniff dump` prints the last ~200 recorded events to chat (newest first) — handy
+  for checking in-game without relogging.
+- `/sniff test` starts a self-test: attack/cast once, then `/sniff testresult` shows
+  how many combat-log events the client actually delivered. If that is 0, the
+  combat-log event stream itself is broken server/client-side and no addon can
+  sniff — compare with `/combatlog` file output to confirm.
 
 ## What gets recorded
 

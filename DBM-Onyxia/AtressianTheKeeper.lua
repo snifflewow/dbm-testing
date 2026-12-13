@@ -14,6 +14,13 @@ local DRAGONKIN_SORCERY_CD2 = 100
 local SUMMON_DRAGONKIN_ID = 150121
 local SUMMON_DRAGONKIN_TRIGGER_ID = 150126
 local SUMMON_DRAGONKIN_CD = 60 -- Epoch: repeat summons are 60s apart (was 28-40s on reference)
+
+-- TODO(EpochSniff): Mirror Image summon + images' Arcane Blast are interruptible (Dec 2026
+-- patch notes) — spell IDs not in repo; capture with EpochSniff and add:
+-- local MIRROR_IMAGE_ID = <id>          -- summon, interruptible
+-- local ARCANE_BLAST_ID = <id>          -- images' cast, interruptible
+-- local mirrorImageWarn = mod:NewSpecialWarningInterrupt(MIRROR_IMAGE_ID, ...)
+-- local arcaneBlastWarn = mod:NewSpecialWarningInterrupt(ARCANE_BLAST_ID, ...)
 local MAGMAWEAVER_DEATH_DELAY = 80 -- Epoch: Atressian waits 80s after the first Magmaweaver dies before the second summon
 
 local ARCANE_DECIMATE_ID = 150040

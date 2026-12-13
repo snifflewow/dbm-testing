@@ -17,6 +17,9 @@ local LAVA_SLASH_PULL_CD = 15
 local LAVA_SLASH_P2_CD = 12
 local LAVA_SLASH_HIGHSTACK = 2
 
+-- TODO(EpochSniff): Brood's Fury stacks every 25s (up from 20s, Dec 2026 patch notes) —
+-- spell ID not in repo; capture with EpochSniff. Ember Bonds now hits up to 5 targets/cast.
+
 -- This is set to not log
 local OVERWHELMING_UPHEAVAL_ID = 85609
 local OVERWHELMING_UPHEAVAL_CD = 90

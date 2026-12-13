@@ -29,13 +29,13 @@ f:RegisterEvent("CHAT_MSG_MONSTER_EMOTE")
 f:RegisterEvent("CHAT_MSG_RAID_BOSS_EMOTE")
 f:RegisterEvent("UNIT_DIED")
 
-f:SetScript("OnEvent", function(_, ev, ...)
+local function handleEvent(ev, ...)
 	if not EpochSniffDB.enabled then return end
 	if ev == "COMBAT_LOG_EVENT_UNFILTERED" then
 		-- 3.3.5a payload: timestamp, subEvent, hideCaster, srcGUID, srcName, srcFlags, srcFlags2,
 		-- dstGUID, dstName, dstFlags, dstFlags2, spellId, spellName, spellSchool, ...
 		local _, sub, _, srcGUID, srcName, _, _, dstGUID, dstName, _, _, spellId, spellName = ...
-		if sub:find("^SPELL_") or sub:find("^RANGE_") or sub:find("^SWING_") or sub == "UNIT_DIED" then
+		if type(sub) == "string" and (sub:find("^SPELL_") or sub:find("^RANGE_") or sub:find("^SWING_")) then
 			record({
 				ev = sub,
 				spellId = spellId,
@@ -49,11 +49,22 @@ f:SetScript("OnEvent", function(_, ev, ...)
 			})
 		end
 	elseif ev == "UNIT_DIED" then
+		-- UNIT_DIED is also delivered via COMBAT_LOG_EVENT_UNFILTERED; this standalone
+		-- registration is a fallback for clients that only fire it as a unit event.
 		local _, _, _, guid, name = ...
 		record({ev = "UNIT_DIED", dst = name, dstCId = cidFromGUID(guid), zone = GetRealZoneText(), mapId = GetCurrentMapAreaID()})
 	else -- yells / emotes
 		local msg, sender = ...
 		record({ev = ev, msg = msg, src = sender, zone = GetRealZoneText(), mapId = GetCurrentMapAreaID()})
+	end
+end
+
+f:SetScript("OnEvent", function(_, ev, ...)
+	local ok, err = pcall(handleEvent, ev, ...)
+	if not ok then
+		EpochSniffDB.errors = (EpochSniffDB.errors or 0) + 1
+		EpochSniffDB.lastError = tostring(err)
+		print("EpochSniff error #" .. EpochSniffDB.errors .. ": " .. tostring(err))
 	end
 end)
 
@@ -74,6 +85,9 @@ SlashCmdList["EPOCHSNIFF"] = function(msg)
 		print("EpochSniff: cleared")
 	elseif msg == "count" then
 		count()
+		if EpochSniffDB.errors then
+			print(("EpochSniff: %d errors, last: %s"):format(EpochSniffDB.errors, tostring(EpochSniffDB.lastError)))
+		end
 	elseif msg == "copy" or msg == "" then
 		count()
 		print("EpochSniff: /reload, then copy WTF/Account/<ACCOUNT>/SavedVariables/EpochSniff.lua")

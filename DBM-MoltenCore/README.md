@@ -90,7 +90,9 @@ lua -e 'for f in io.popen("find . -name \"*.lua\""):lines() do assert(loadfile(f
 ## 4. Checklist for the Epoch-specific bosses
 
 - [ ] Confirm in-game map ID; update `X-DBM-Mod-MapID` if needed
-- [ ] Sulfuron: delete `Sulfuron.lua`, remove from `.toc` and localization block
+- [x] Sulfuron: deleted (`Sulfuron.lua` removed, toc + localization updated)
+- [ ] Moltara: fill `Moltara.lua` + localization block from sniffed data
+- [ ] Magmaw: fill `Magmaw.lua` + localization block from sniffed data
 - [ ] Moltara: creature ID, spell IDs, yells, timings, thresholds → `Moltara.lua` + localization
 - [ ] Magmaw: same → `Magmaw.lua` + localization
 - [ ] Re-check the other 9 bosses against the log: changed/removed/added spell IDs, changed CDs

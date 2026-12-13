@@ -21,7 +21,8 @@ Gehennas.lua
 Garr.lua
 BaronGeddon.lua
 Shazzrah.lua
-Sulfuron.lua
+Moltara.lua
+Magmaw.lua
 Golemagg.lua
 Majordomo.lua
 Ragnaros.lua

@@ -185,34 +185,28 @@ L:SetOptionLocalization({
 })
 
 ------------------
---  Sulfuron Harbinger  --
+--  Moltara  --
 ------------------
-L = DBM:GetModLocalization("Sulfuron")
+L = DBM:GetModLocalization("Moltara")
 
 L:SetGeneralLocalization({
-	name = "Sulfuron Harbinger"
+	name = "Moltara"
 })
 
-L:SetWarningLocalization({
-	WarnShout	= "Demoralizing Shout",
-	WarnInspire	= "Inspire",
-	WarnHand	= "Hand of Ragnaros - knockback"
+-- TODO(Epoch): add warning/timer/option strings once Moltara's real
+-- spell IDs and abilities are sniffed with EpochSniff.
+
+------------------
+--  Magmaw  --
+------------------
+L = DBM:GetModLocalization("Magmaw")
+
+L:SetGeneralLocalization({
+	name = "Magmaw"
 })
 
-L:SetTimerLocalization({
-	TimerShout	= "Demoralizing Shout CD",
-	TimerHand	= "Hand of Ragnaros CD",
-	TimerInspire	= "Inspire CD"
-})
-
-L:SetOptionLocalization({
-	WarnShout	= "Announce Demoralizing Shout",
-	WarnInspire	= "Announce Inspire",
-	WarnHand	= "Announce Hand of Ragnaros",
-	TimerShout	= "Show timer for next Demoralizing Shout",
-	TimerHand	= "Show timer for next Hand of Ragnaros",
-	TimerInspire	= "Show timer for next Inspire"
-})
+-- TODO(Epoch): add warning/timer/option strings once Magmaw's real
+-- spell IDs and abilities are sniffed with EpochSniff.
 
 ------------------
 --  Golemagg  --

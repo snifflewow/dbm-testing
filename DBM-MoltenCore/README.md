@@ -80,6 +80,76 @@ Rules that bite (see root `AGENTS.md`):
 - Unknown localization keys fall back to the key name in-game — visible, not an error.
 - Code cannot run outside the game; only syntax-check locally.
 
+### Worked example: add a Geddon ability that fires 30 s after his yell
+
+Say Epoch adds a yell, and 30 s later Geddon casts a new AoE (spell ID `99999` from
+EpochSniff). In `DBM-MoltenCore/BaronGeddon.lua`:
+
+```lua
+-- top, with the other IDs
+local NEW_AOE_ID = 99999
+local YELL_TO_AOE_DELAY = 30
+
+-- after RegisterEventsInCombat, add the yell + the new spell to the event list:
+mod:RegisterEventsInCombat(
+	"SPELL_CAST_START 20475 19695 19659 99999",   -- add 99999
+	...
+	"CHAT_MSG_MONSTER_YELL"
+)
+
+-- with the other announcements/timers
+local warnNewAoE   = mod:NewSpecialWarningSpell(NEW_AOE_ID, nil, nil, nil, 3, 2)
+local timerNewAoE  = mod:NewTimer(YELL_TO_AOE_DELAY, L.TimerNewAoE, nil, nil, nil, 3)
+
+-- handler: yell starts the countdown, the cast shows the warning
+function mod:CHAT_MSG_MONSTER_YELL(msg)
+	if msg:find(L.YellNewAoE) then          -- exact text from EpochSniff
+		self:SendSync("YellNewAoE")          -- let other DBM users see it too
+		timerNewAoE:Start()
+	end
+end
+
+function mod:SPELL_CAST_START(args)
+	if args.spellId == NEW_AOE_ID then
+		warnNewAoE:Show()
+		warnNewAoE:Play("watchfeet")
+		timerNewAoE:Stop()
+	end
+	-- ...existing branches...
+end
+
+function mod:OnSync(msg)
+	if not self:IsInCombat() then return end
+	if msg == "YellNewAoE" and not timerNewAoE:IsStarted() then
+		timerNewAoE:Start()
+	end
+end
+```
+
+And in `localization.en.lua`, inside the `BaronGeddon` block:
+
+```lua
+L:SetWarningLocalization({ ..., WarnNewAoE = "New AoE incoming" })
+L:SetTimerLocalization({  ..., TimerNewAoE = "New AoE" })
+L:SetMiscLocalization({   ..., YellNewAoE = "<exact yell text>" })
+```
+
+Key APIs (all on the mod object): `mod:ScheduleMethod(30, "FuncName", args)` /
+`mod:UnscheduleMethod("FuncName")` for one-shot delayed calls, `mod:NewTimer(...)` for a
+visible bar, `self:SendSync("tag", ...)` + `mod:OnSync` for raid-wide triggers (see
+`Onyxia.lua`), `timer:IsStarted()` to avoid double-starting. Cancel timers in
+`mod:OnCombatEnd` if the fight can reset.
+
+### Adding a whole new boss
+
+1. `DBM-MoltenCore.toc`: add `<Boss>.lua` to the file list (flat, after `localization.en.lua`).
+2. New `<Boss>.lua`: copy `Moltara.lua` as the skeleton, set `DBM:NewMod("<Boss>", "DBM-MoltenCore")`
+   and `mod:SetCreatureID(<sniffed id>)`.
+3. `localization.en.lua`: add a `DBM:GetModLocalization("<Boss>")` block — the mod name
+   string must match `NewMod` exactly.
+4. Syntax check (below), then in-game: enter the zone, `/dbm` → find the boss in the
+   list, pull, and watch for errors in chat.
+
 ## 3. Verify locally (no game needed)
 
 ```sh
@@ -89,12 +159,10 @@ lua -e 'for f in io.popen("find . -name \"*.lua\""):lines() do assert(loadfile(f
 
 ## 4. Checklist for the Epoch-specific bosses
 
-- [ ] Confirm in-game map ID; update `X-DBM-Mod-MapID` if needed
+- [x] Confirm in-game map ID: 409 works (addon activates on entering MC)
 - [x] Sulfuron: deleted (`Sulfuron.lua` removed, toc + localization updated)
-- [ ] Moltara: fill `Moltara.lua` + localization block from sniffed data
-- [ ] Magmaw: fill `Magmaw.lua` + localization block from sniffed data
-- [ ] Moltara: creature ID, spell IDs, yells, timings, thresholds → `Moltara.lua` + localization
-- [ ] Magmaw: same → `Magmaw.lua` + localization
-- [ ] Re-check the other 9 bosses against the log: changed/removed/added spell IDs, changed CDs
+- [x] All bosses except BaronGeddon stubbed to placeholders (creature IDs kept)
+- [ ] Moltara / Magmaw: fill from sniffed data (creature ID, spell IDs, yells, timings)
+- [ ] Re-check the other stubbed bosses against the log when data arrives
 - [ ] `lua` syntax check passes on all files
 - [ ] In-game smoke test: `/dbm test` (core test mod) then pull each boss and watch bars/announces

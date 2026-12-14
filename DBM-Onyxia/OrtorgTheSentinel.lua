@@ -28,7 +28,7 @@ local OVERWHELMING_UPHEAVAL_CD2 = 100
 local P2_MOLTEN_UPHEAVAL_ID = 85603
 local P2_MOLTEN_UPHEAVAL_CAST_TIME = 3.5
 
-mod:SetRevision("20261214000002")
+mod:SetRevision("20261214000004")
 mod:SetCreatureID(45136)
 mod:SetUsedIcons(1, 2, 3, 4, 5, 6)
 
@@ -59,7 +59,7 @@ local lavaSlashWarnStack		= mod:NewStackAnnounce(LAVA_SLASH_ID, 2, nil, "Tank|He
 local lavaSlashWarnHighStack	= mod:NewSpecialWarningStack(LAVA_SLASH_ID, nil, LAVA_SLASH_HIGHSTACK, nil, nil, 1, 6)
 local lavaSlashWarnSoak		= mod:NewSpecialWarningSoak(LAVA_SLASH_ID, nil, nil, nil, 1, 2)
 local lavaSlashCD				= mod:NewCDTimer(LAVA_SLASH_CD, LAVA_SLASH_ID, nil, nil, nil, 2)
-local lavaSlashReadySound		= mod:NewSound(LAVA_SLASH_ID, "SoundLavaSlashReady", "Tank")
+local lavaSlashReadyWarn		= mod:NewSpecialWarningSoak(LAVA_SLASH_ID, nil, "SpecWarnLavaSlashReady", nil, 1, 2)
 
 local overwhelmingUpheavalCDTimer	= mod:NewCDTimer(OVERWHELMING_UPHEAVAL_CD, OVERWHELMING_UPHEAVAL_ID, nil, nil, nil, 6)
 local phase2Counter					= mod:NewCountAnnounce(P2_MOLTEN_UPHEAVAL_ID, 2)
@@ -74,8 +74,8 @@ mod.vb.EmberBondsIcon = 1
 mod.vb.P2Counter = 0
 
 function mod:LavaSlashReady()
-	if self:IsTank() then
-		lavaSlashReadySound:Play("Interface\\AddOns\\DBM-Core\\sounds\\blip_8.ogg")
+	if not DBM:UnitDebuff("player", EMBER_BONDS_ID, CRIPPLING_BONDS_ID) then
+		lavaSlashReadyWarn:Play("gather")
 	end
 end
 

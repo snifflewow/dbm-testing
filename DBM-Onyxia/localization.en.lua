@@ -10,7 +10,7 @@ L:SetGeneralLocalization({
 })
 
 L:SetOptionLocalization({
-	SpecWarnLavaSlashReady = "Play a gather warning when Lava Slash's cooldown expires, unless you have Bonds"
+	SoundLavaSlashReady = "Play a ping when Lava Slash's cooldown expires"
 })
 
 L:SetMiscLocalization({

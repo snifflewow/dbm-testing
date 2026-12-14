@@ -1,7 +1,7 @@
 local L
 
--- NOTE: only Baron Geddon has full localization for now; the other bosses are
--- placeholders pending EpochSniff data (see Moltara/Magmaw pattern).
+-- Baron Geddon and Moltara have active mechanics; the other bosses are
+-- placeholders pending EpochSniff data.
 
 local function stub(name, displayName)
 	local M = DBM:GetModLocalization(name)
@@ -17,11 +17,33 @@ stub("Magmadar", "Magmadar")
 stub("Gehennas", "Gehennas")
 stub("Garr", "Garr")
 stub("Shazzrah", "Shazzrah")
-stub("Moltara", "Moltara")
 stub("Magmaw", "Magmaw")
 stub("Golemagg", "Golemagg the Incinerator")
 stub("Majordomo", "Majordomo Executus")
 stub("Ragnaros", "Ragnaros")
+
+------------------
+--  Moltara     --
+------------------
+L = DBM:GetModLocalization("Moltara")
+
+L:SetGeneralLocalization({
+	name = "Moltara"
+})
+
+L:SetWarningLocalization({
+	WarnBroodlings = "Molten Broodlings incoming!"
+})
+
+L:SetTimerLocalization({
+	TimerBroodlings = "Molten Broodlings"
+})
+
+L:SetOptionLocalization({
+	WarnBroodlings = "Announce broodling waves when Broodmother's Kindling increases",
+	TimerBroodlings = "Show provisional 12-second timer for broodlings after Fiery Web Wrap",
+	SetIconOnWrap = "Set icons on Fiery Web Wrap targets (skull, cross)"
+})
 
 ------------------
 --  Baron Geddon  --
@@ -42,7 +64,10 @@ L:SetTimerLocalization({
 	TimerBomb	= "Living Bomb CD",
 	TimerInferno	= "Inferno CD",
 	TimerIgnite	= "Ignite Mana CD",
-	TimerArmageddon	= "Armageddon"
+	TimerArmageddon	= "Armageddon",
+	TimerFinalService = "Final service",
+	TimerTachmageddon = "Tachmageddon",
+	TimerTachmageddonExplosion = "Tachmageddon explosion"
 })
 
 L:SetOptionLocalization({
@@ -52,9 +77,14 @@ L:SetOptionLocalization({
 	TimerBomb	= "Show timer for next Living Bomb",
 	TimerInferno	= "Show timer for next Inferno",
 	TimerIgnite	= "Show timer for next Ignite Mana",
-	TimerArmageddon	= "Show timer for Armageddon at 2%"
+	TimerArmageddon	= "Show timer for Armageddon at 2%",
+	TimerFinalService = "Show timer for the final-service yell during soft enrage",
+	TimerTachmageddon = "Show timer for Tachmageddon aura during soft enrage",
+	TimerTachmageddonExplosion = "Show 7.5-second countdown to explosion after Tachmageddon aura application"
 })
 
 L:SetMiscLocalization({
-	YellBomb	= "I am the bomb!"
+	YellBomb	= "I am the bomb!",
+	YellSoftEnrage = "You survived the first blaze. Flamewakers, finish them!",
+	YellFinalService = "Baron Geddon performs one last service for Ragnaros"
 })

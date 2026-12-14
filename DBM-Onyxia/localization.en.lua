@@ -10,7 +10,12 @@ L:SetGeneralLocalization({
 })
 
 L:SetOptionLocalization({
-	SoundLavaSlashReady = "Play a ping when Lava Slash's cooldown expires"
+	SoundLavaSlashReady = "Play a ping when Lava Slash's cooldown expires",
+	TimerBondsRecovery = "Show the two-second recovery window after Bonds finish (not an Upheaval cast prediction)"
+})
+
+L:SetTimerLocalization({
+	TimerBondsRecovery = "Bonds recovery"
 })
 
 L:SetMiscLocalization({

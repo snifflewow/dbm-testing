@@ -28,7 +28,7 @@ local OVERWHELMING_UPHEAVAL_CD2 = 100
 local P2_MOLTEN_UPHEAVAL_ID = 85603
 local P2_MOLTEN_UPHEAVAL_CAST_TIME = 3.5
 
-mod:SetRevision("20260107170028")
+mod:SetRevision("20261214000002")
 mod:SetCreatureID(45136)
 mod:SetUsedIcons(1, 2, 3, 4, 5, 6)
 
@@ -57,7 +57,9 @@ local crumblingLairWarnGTFO = mod:NewSpecialWarningMove(CRUMBLING_LAIR_ID, nil, 
 
 local lavaSlashWarnStack		= mod:NewStackAnnounce(LAVA_SLASH_ID, 2, nil, "Tank|Healer")
 local lavaSlashWarnHighStack	= mod:NewSpecialWarningStack(LAVA_SLASH_ID, nil, LAVA_SLASH_HIGHSTACK, nil, nil, 1, 6)
+local lavaSlashWarnSoak		= mod:NewSpecialWarningSoak(LAVA_SLASH_ID, nil, nil, nil, 1, 2)
 local lavaSlashCD				= mod:NewCDTimer(LAVA_SLASH_CD, LAVA_SLASH_ID, nil, nil, nil, 2)
+local lavaSlashReadySound		= mod:NewSound(LAVA_SLASH_ID, "SoundLavaSlashReady", "Tank")
 
 local overwhelmingUpheavalCDTimer	= mod:NewCDTimer(OVERWHELMING_UPHEAVAL_CD, OVERWHELMING_UPHEAVAL_ID, nil, nil, nil, 6)
 local phase2Counter					= mod:NewCountAnnounce(P2_MOLTEN_UPHEAVAL_ID, 2)
@@ -71,12 +73,25 @@ mod:AddSetIconOption("SetIconOnEmberBonds", EMBER_BONDS_ID, true, false, {1,2,3,
 mod.vb.EmberBondsIcon = 1
 mod.vb.P2Counter = 0
 
+function mod:LavaSlashReady()
+	if self:IsTank() then
+		lavaSlashReadySound:Play("Interface\\AddOns\\DBM-Core\\sounds\\blip_8.ogg")
+	end
+end
+
+function mod:StartLavaSlashCooldown(duration)
+	duration = duration or LAVA_SLASH_CD
+	lavaSlashCD:Start(duration)
+	self:UnscheduleMethod("LavaSlashReady")
+	self:ScheduleMethod(duration, "LavaSlashReady")
+end
+
 function mod:AnnouncePhase1()
 	self.vb.P2Counter = 0
 	phase1Warn:Show()
 	silenceCDTimer:Start()
 	emberBondsCDTimer:Start()
-	lavaSlashCD:Start(LAVA_SLASH_P2_CD)
+	self:StartLavaSlashCooldown(LAVA_SLASH_P2_CD)
 	overwhelmingUpheavalCDTimer:Start(OVERWHELMING_UPHEAVAL_CD2)
 end
 
@@ -85,7 +100,7 @@ function mod:OnCombatStart()
 	self.vb.P2Counter = 0
 	silenceCDTimer:Start()
 	emberBondsCDTimer:Start()
-	lavaSlashCD:Start(LAVA_SLASH_PULL_CD)
+	self:StartLavaSlashCooldown(LAVA_SLASH_PULL_CD)
 	overwhelmingUpheavalCDTimer:Start()
 end
 
@@ -173,7 +188,9 @@ function mod:SPELL_CAST_START(args)
 			self:ScheduleMethod(P2_MOLTEN_UPHEAVAL_CAST_TIME, "AnnouncePhase1")
 		end
 	elseif args.spellId == LAVA_SLASH_ID then
-		lavaSlashCD:Start()
+		self:StartLavaSlashCooldown()
+		lavaSlashWarnSoak:Show()
+		lavaSlashWarnSoak:Play("gathershare")
 	end
 end
 
@@ -188,6 +205,7 @@ function mod:CHAT_MSG_MONSTER_YELL(msg)
 		emberBondsCDTimer:Stop()
 		overwhelmingUpheavalCDTimer:Stop()
 		lavaSlashCD:Stop()
+		self:UnscheduleMethod("LavaSlashReady")
 		self.vb.P2Counter = 0
 	end
 end

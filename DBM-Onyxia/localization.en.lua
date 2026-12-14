@@ -9,6 +9,10 @@ L:SetGeneralLocalization({
 	name = "Ortorg the Ardent"
 })
 
+L:SetOptionLocalization({
+	SoundLavaSlashReady = "Play a ping when Lava Slash's cooldown expires (tanks only)"
+})
+
 L:SetMiscLocalization({
 	YellP2_1 = "None will reach the broodmother!",
 	YellP2_2 = "You will all be crushed under my might!",

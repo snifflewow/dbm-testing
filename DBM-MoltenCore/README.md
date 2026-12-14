@@ -42,18 +42,20 @@ log file. Hook them to copy the exact text (used for phase triggers like Onyxia'
 /run local f=CreateFrame("Frame") f:RegisterEvent("CHAT_MSG_MONSTER_YELL") f:RegisterEvent("CHAT_MSG_MONSTER_EMOTE") f:SetScript("OnEvent",function(_,e,msg) print(e,msg) end)
 ```
 
-### Sniff-everything helper addon (already in this repo)
+### Encounter-focused helper addon (already in this repo)
 `EpochSniff/` at the repo root is a ready-made collector. Copy the folder into
-`Interface/AddOns/`, log in once (it prints `zone=... mapId=...` on entering world),
-fight the boss, then:
+`Interface/AddOns/`, run `/sniff on` just before the pull, fight the boss, then:
 ```
 /sniff off        -- stop recording
 /reload
 ```
 Copy `WTF/Account/<ACCOUNT>/SavedVariables/EpochSniff.lua` (plain Lua) and paste it here.
-It records every `SPELL_*`/`SWING_`/`RANGE_` combat-log event with spellId, spellName,
-source/target names **and creature IDs**, plus `UNIT_DIED`, monster yells/emotes —
-each row tagged with zone and mapId. Commands: `/sniff on|off|clear|count`.
+It records NPC casts, aura changes/stacks, summons, interrupts/dispels against NPCs,
+deaths and monster yells/emotes, with precise timing, spell IDs, GUIDs and creature
+IDs. Damage/miss events are sampled once per spell/event/NPC type per session;
+player attacks, healing and melee swings are excluded. Recording stops at 20,000
+events and always starts off after reload. Export and clear between attempts.
+See `EpochSniff/README.md` for filtering details and commands.
 
 ### Timings and health thresholds
 Watch the chat/log timestamps: first cast delay and repeat interval go into

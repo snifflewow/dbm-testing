@@ -135,6 +135,7 @@ function DBMExtraGlobal:rebuildSpecTable()
 			["RemovePoison"] = true,
 		},
 		[103] = {	--Feral Druid
+			["Tank"] = true,--Epoch: treat all Feral Druids as tank-capable.
 			["Dps"] = true,
 			["Melee"] = true,
 			["MeleeDps"] = true,

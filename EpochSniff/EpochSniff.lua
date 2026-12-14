@@ -1,166 +1,309 @@
--- EpochSniff: records combat-log spell events and monster yells/emotes into
--- EpochSniffDB (SavedVariables). After a fight, /reload and copy
--- WTF/Account/<ACCOUNT>/SavedVariables/EpochSniff.lua — it is plain Lua.
--- Slash commands: /sniff on|off|clear|count|copy
-
+-- EpochSniff: bounded, encounter-focused data collection for WoW 3.3.5a.
 local f = CreateFrame("Frame")
+local MAX_EVENTS = 20000
+local DEBUG_LIMIT = 10
+local debugRemaining = 0
+local selftest
+local damageSeen = {}
+local zone, mapId
+local combatStartedAt
+local combatIndex = 0
+local bossHealth = {}
+local selectedBossGUID
+local trackedBosses = 0
+local MAX_BOSSES = 8
 
-EpochSniffDB = EpochSniffDB or {events = {}, enabled = false} -- default OFF; /sniff on before a pull
+EpochSniffDB = type(EpochSniffDB) == "table" and EpochSniffDB or {}
+EpochSniffDB.events = type(EpochSniffDB.events) == "table" and EpochSniffDB.events or {}
+-- Never resume recording/debug automatically after a reload or login.
+EpochSniffDB.enabled = false
+EpochSniffDB.debug = nil
+EpochSniffDB.selftestFrame = nil
+EpochSniffDB.selftest = nil
+
+local detailedEvents = {
+	SPELL_CAST_START = true, SPELL_CAST_SUCCESS = true, SPELL_CAST_FAILED = true,
+	SPELL_AURA_APPLIED = true, SPELL_AURA_REMOVED = true,
+	SPELL_AURA_APPLIED_DOSE = true, SPELL_AURA_REMOVED_DOSE = true,
+	SPELL_AURA_REFRESH = true, SPELL_SUMMON = true, SPELL_CREATE = true,
+	SPELL_INSTAKILL = true,
+}
+local discoveryEvents = {
+	SPELL_DAMAGE = true, SPELL_PERIODIC_DAMAGE = true,
+	SPELL_MISSED = true, SPELL_PERIODIC_MISSED = true, RANGE_DAMAGE = true,
+	RANGE_MISSED = true,
+}
 
 local function cidFromGUID(guid)
 	if type(guid) ~= "string" then return 0 end
+	local guidType = tonumber(guid:sub(5, 5), 16)
+	if guidType ~= 3 and guidType ~= 5 then return 0 end
 	return tonumber(guid:sub(8, 12), 16) or 0
 end
 
-local function record(entry)
-	entry.t = date("%H:%M:%S")
-	tinsert(EpochSniffDB.events, entry)
+local function updateZone()
+	zone, mapId = GetRealZoneText(), GetCurrentMapAreaID()
 end
 
-f:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-f:RegisterEvent("CHAT_MSG_MONSTER_YELL")
-f:RegisterEvent("CHAT_MSG_MONSTER_EMOTE")
-f:RegisterEvent("CHAT_MSG_RAID_BOSS_EMOTE")
--- NOTE: no standalone UNIT_DIED registration — on 3.3.5a UNIT_DIED only exists inside
--- the combat log, where its payload has no spellId (destGUID is arg 8, destName arg 9).
+local function stopRecording()
+	EpochSniffDB.enabled = false
+	debugRemaining = 0
+	combatStartedAt = nil
+	bossHealth, trackedBosses = {}, 0
+end
 
-local function handleEvent(ev, ...)
-	if not EpochSniffDB.enabled then return end
-	if ev == "COMBAT_LOG_EVENT_UNFILTERED" then
-		-- 3.3.5a payload: timestamp, subEvent, hideCaster, srcGUID, srcName, srcFlags, srcFlags2,
-		-- dstGUID, dstName, dstFlags, dstFlags2, spellId, spellName, spellSchool, ...
-		local _, sub, _, srcGUID, srcName, _, _, dstGUID, dstName, _, _, spellId, spellName = ...
-		if type(sub) ~= "string" then return end
-		if sub == "UNIT_DIED" then
-			record({ev = sub, dst = dstName, dstCId = cidFromGUID(dstGUID), zone = GetRealZoneText(), mapId = GetCurrentMapAreaID()})
-		elseif sub:find("^SPELL_") or sub:find("^RANGE_") or sub:find("^SWING_") then
-			record({
-				ev = sub,
-				spellId = spellId,
-				spellName = spellName,
-				src = srcName,
-				srcCId = cidFromGUID(srcGUID),
-				dst = dstName,
-				dstCId = cidFromGUID(dstGUID),
-				zone = GetRealZoneText(),
-				mapId = GetCurrentMapAreaID(),
-			})
-		end
-	else -- yells / emotes
-		local msg, sender = ...
-		record({ev = ev, msg = msg, src = sender, zone = GetRealZoneText(), mapId = GetCurrentMapAreaID()})
+local function record(entry)
+	if #EpochSniffDB.events >= MAX_EVENTS then
+		stopRecording()
+		print("EpochSniff: event limit reached; recording stopped. Export, then /sniff clear.")
+		return
+	end
+	entry.t = date("%H:%M:%S")
+	entry.elapsed = GetTime() - EpochSniffDB.startedAt
+	entry.session = EpochSniffDB.session
+	entry.combat = combatIndex
+	if combatStartedAt then entry.combatElapsed = GetTime() - combatStartedAt end
+	entry.zone, entry.mapId = zone, mapId
+	table.insert(EpochSniffDB.events, entry)
+	if #EpochSniffDB.events >= MAX_EVENTS then
+		stopRecording()
+		print("EpochSniff: event limit reached; recording stopped. Export, then /sniff clear.")
 	end
 end
 
+local function sampleBossHealth(unit)
+	if not EpochSniffDB.enabled or not unit or not UnitExists(unit) then return end
+	local guid = UnitGUID(unit)
+	local cid = cidFromGUID(guid)
+	if cid == 0 then return end
+	local state = bossHealth[guid]
+	if not state then
+		if guid ~= selectedBossGUID then
+			if not combatStartedAt or not UnitCanAttack("player", unit) then return end
+			if UnitClassification(unit) ~= "worldboss" and UnitLevel(unit) ~= -1 then return end
+		end
+		if trackedBosses >= MAX_BOSSES then return end
+		local maximum = UnitHealthMax(unit)
+		if not maximum or maximum <= 0 then return end
+		state = {name = UnitName(unit), cid = cid}
+		bossHealth[guid] = state
+		trackedBosses = trackedBosses + 1
+	end
+	local maximum, health = UnitHealthMax(unit), UnitHealth(unit)
+	if not maximum or maximum <= 0 or not health then return end
+	local percent = math.max(0, math.min(100, health / maximum * 100))
+	local bucket = math.ceil(percent / 5) * 5
+	if not state.lowest then
+		state.lowest = bucket
+		record({ev = "BOSS_HEALTH", dst = state.name, dstGUID = guid, dstCId = state.cid,
+			health = health, maxHealth = maximum, hp = percent, initial = true})
+	elseif bucket < state.lowest then
+		-- Record crossed thresholds once, even if damage skips several buckets.
+		local previous = state.lowest
+		state.lowest = bucket
+		for threshold = previous - 5, bucket, -5 do
+			if not EpochSniffDB.enabled then break end
+			record({ev = "BOSS_HEALTH", dst = state.name, dstGUID = guid, dstCId = state.cid,
+				health = health, maxHealth = maximum, hp = percent, threshold = threshold})
+		end
+	end
+end
+
+local function scanBossTargets()
+	sampleBossHealth("target")
+	for i = 1, GetNumRaidMembers() do sampleBossHealth("raid" .. i .. "target") end
+	for i = 1, GetNumPartyMembers() do sampleBossHealth("party" .. i .. "target") end
+end
+
+local function startCombat(alreadyInCombat)
+	if combatStartedAt then return end
+	combatStartedAt = GetTime()
+	combatIndex = combatIndex + 1
+	bossHealth, trackedBosses = {}, 0
+	record({ev = "COMBAT_START", scope = "player", alreadyInCombat = alreadyInCombat or nil})
+	scanBossTargets()
+end
+
 local function dumpArgs(...)
-	local n = select("#", ...)
 	local parts = {}
-	for i = 1, n do
+	for i = 1, math.min(select("#", ...), 24) do
 		local v = select(i, ...)
 		parts[i] = tostring(v) .. " (" .. type(v) .. ")"
 	end
 	return table.concat(parts, " | ")
 end
 
-f:SetScript("OnEvent", function(_, ev, ...)
-	if EpochSniffDB.debug and ev == "COMBAT_LOG_EVENT_UNFILTERED" then
-		-- raw payload dump: timestamp|subEvent|... in event order
-		print(("[sniff-raw] %s :: %s"):format(tostring(select(2, ...)), dumpArgs(...)))
+local function handleEvent(ev, ...)
+	if ev == "PLAYER_ENTERING_WORLD" or ev == "ZONE_CHANGED_NEW_AREA" then
+		updateZone()
+		return
 	end
+	if ev == "COMBAT_LOG_EVENT_UNFILTERED" then
+		if selftest then
+			selftest.n = selftest.n + 1
+			if not selftest.first then selftest.first = dumpArgs(...) end
+		end
+		if debugRemaining > 0 then
+			print("[sniff-raw] " .. dumpArgs(...))
+			debugRemaining = debugRemaining - 1
+		end
+	end
+	if not EpochSniffDB.enabled then return end
+	if ev == "PLAYER_REGEN_DISABLED" then
+		startCombat(false)
+		return
+	elseif ev == "PLAYER_REGEN_ENABLED" then
+		if combatStartedAt then record({ev = "COMBAT_END", scope = "player"}) end
+		combatStartedAt = nil
+		bossHealth, trackedBosses = {}, 0
+		return
+	elseif ev == "UNIT_HEALTH" or ev == "UNIT_MAXHEALTH" then
+		sampleBossHealth(...)
+		return
+	elseif ev == "PLAYER_TARGET_CHANGED" then
+		sampleBossHealth("target")
+		return
+	elseif ev == "UNIT_TARGET" then
+		local unit = ...
+		if unit then sampleBossHealth(unit .. "target") end
+		return
+	end
+	if ev ~= "COMBAT_LOG_EVENT_UNFILTERED" then
+		local msg, sender = ...
+		record({ev = ev, msg = msg, src = sender})
+		return
+	end
+
+	-- Native 3.3.5: timestamp, event, srcGUID/name/flags, dstGUID/name/flags,
+	-- spellId/name/school, extras. Also accept servers using the newer layout.
+	local timestamp, sub, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags,
+		spellId, spellName, spellSchool, extra1, extra2, extra3, extra4 = ...
+	if type(srcGUID) == "boolean" then
+		local hideCaster, srcFlags2, dstFlags2
+		timestamp, sub, hideCaster, srcGUID, srcName, srcFlags, srcFlags2, dstGUID, dstName, dstFlags,
+			dstFlags2, spellId, spellName, spellSchool, extra1, extra2, extra3, extra4 = ...
+	end
+	if type(sub) ~= "string" then return end
+	local srcCId, dstCId = cidFromGUID(srcGUID), cidFromGUID(dstGUID)
+	if sub == "UNIT_DIED" or sub == "UNIT_DESTROYED" then
+		record({ev = sub, timestamp = timestamp, dst = dstName, dstGUID = dstGUID, dstCId = dstCId})
+		return
+	end
+	local interaction = sub == "SPELL_INTERRUPT" or sub == "SPELL_DISPEL" or sub == "SPELL_STOLEN"
+	if srcCId == 0 and not (interaction and dstCId ~= 0) then return end
+	if not detailedEvents[sub] and not discoveryEvents[sub] and not interaction then return end
+	if type(spellId) ~= "number" then return end
+	if discoveryEvents[sub] then
+		-- Discover damage-only mechanics without logging every tick/raid target.
+		local key = srcCId .. ":" .. spellId .. ":" .. sub
+		if damageSeen[key] then return end
+		damageSeen[key] = true
+	end
+	local entry = {
+		ev = sub, timestamp = timestamp, spellId = spellId, spellName = spellName,
+		src = srcName, srcGUID = srcGUID, srcCId = srcCId,
+		dst = dstName, dstGUID = dstGUID, dstCId = dstCId,
+	}
+	if sub == "SPELL_AURA_APPLIED_DOSE" or sub == "SPELL_AURA_REMOVED_DOSE" then
+		entry.amount = extra2
+	elseif interaction then
+		entry.extraSpellId, entry.extraSpellName = extra1, extra2
+	end
+	if discoveryEvents[sub] then entry.sample = true end
+	record(entry)
+end
+
+for _, event in ipairs({
+	"COMBAT_LOG_EVENT_UNFILTERED", "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_EMOTE",
+	"CHAT_MSG_RAID_BOSS_EMOTE", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
+	"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "UNIT_MAXHEALTH",
+	"PLAYER_TARGET_CHANGED", "UNIT_TARGET",
+}) do
+	f:RegisterEvent(event)
+end
+
+f:SetScript("OnEvent", function(_, ev, ...)
 	local ok, err = pcall(handleEvent, ev, ...)
 	if not ok then
 		EpochSniffDB.errors = (EpochSniffDB.errors or 0) + 1
 		EpochSniffDB.lastError = tostring(err)
-		-- keep the offending raw args in the export so we can see exactly what broke it
 		EpochSniffDB.lastErrorArgs = ev .. " :: " .. dumpArgs(...)
-		print("EpochSniff error #" .. EpochSniffDB.errors .. ": " .. tostring(err))
+		stopRecording()
+		selftest = nil
+		print("EpochSniff: recording stopped after error: " .. tostring(err))
 	end
 end)
 
 local function count()
-	print(("EpochSniff: %d events recorded (enabled=%s)"):format(#EpochSniffDB.events, tostring(EpochSniffDB.enabled)))
+	print(("EpochSniff: %d/%d events recorded (enabled=%s)"):format(#EpochSniffDB.events, MAX_EVENTS, tostring(EpochSniffDB.enabled)))
 end
 
 SlashCmdList["EPOCHSNIFF"] = function(msg)
-	msg = (msg or ""):lower():trim()
+	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "on" then
-		EpochSniffDB.enabled = true
-		print("EpochSniff: recording ON")
+		if EpochSniffDB.enabled then
+			print("EpochSniff: already recording")
+		elseif #EpochSniffDB.events >= MAX_EVENTS then
+			print("EpochSniff: buffer full. Export, then /sniff clear.")
+		else
+			updateZone()
+			damageSeen = {}
+			EpochSniffDB.session = (EpochSniffDB.session or 0) + 1
+			EpochSniffDB.startedAt = GetTime()
+			EpochSniffDB.enabled = true
+			combatIndex = 0
+			bossHealth, trackedBosses = {}, 0
+			if UnitAffectingCombat("player") then startCombat(true) end
+			print("EpochSniff: recording ON; /sniff off after the encounter")
+		end
+	elseif msg == "boss" then
+		local guid = UnitGUID("target")
+		if cidFromGUID(guid) == 0 or not UnitCanAttack("player", "target") then
+			print("EpochSniff: target a hostile boss first")
+		else
+			selectedBossGUID = guid
+			sampleBossHealth("target")
+			print("EpochSniff: health tracking selected for " .. tostring(UnitName("target")))
+		end
 	elseif msg == "off" then
-		EpochSniffDB.enabled = false
+		stopRecording()
 		print("EpochSniff: recording OFF")
 	elseif msg == "clear" then
+		stopRecording()
 		EpochSniffDB.events = {}
-		EpochSniffDB.errors = nil
-		EpochSniffDB.lastError = nil
-		EpochSniffDB.lastErrorArgs = nil
-		if EpochSniffDB.selftestFrame then
-			EpochSniffDB.selftestFrame:UnregisterAllEvents()
-			EpochSniffDB.selftestFrame = nil
-		end
-		EpochSniffDB.selftest = nil
-		print("EpochSniff: cleared (events, errors, selftest)")
+		EpochSniffDB.errors, EpochSniffDB.lastError, EpochSniffDB.lastErrorArgs = nil, nil, nil
+		selftest, damageSeen = nil, {}
+		selectedBossGUID = nil
+		print("EpochSniff: cleared; recording OFF")
 	elseif msg == "count" then
 		count()
-		if EpochSniffDB.errors then
-			print(("EpochSniff: %d errors, last: %s"):format(EpochSniffDB.errors, tostring(EpochSniffDB.lastError)))
-			print("args: " .. tostring(EpochSniffDB.lastErrorArgs))
-		end
+		if EpochSniffDB.lastError then print("EpochSniff last error: " .. EpochSniffDB.lastError) end
 	elseif msg == "debug" then
-		EpochSniffDB.debug = not EpochSniffDB.debug
-		print("EpochSniff: debug " .. (EpochSniffDB.debug and "ON (raw combat-log payloads to chat)" or "OFF"))
+		debugRemaining = debugRemaining > 0 and 0 or DEBUG_LIMIT
+		print("EpochSniff: raw debug limited to the next " .. debugRemaining .. " events")
 	elseif msg == "dump" then
-		-- print all recorded events to chat, newest first, compact one-liners
 		local evs = EpochSniffDB.events
-		print(("EpochSniff: dumping %d events (newest first)"):format(#evs))
-		for i = #evs, math.max(1, #evs - 200), -1 do
+		for i = #evs, math.max(1, #evs - 19), -1 do
 			local e = evs[i]
-			if e.spellId then
-				print(("%s %s id=%s %s src=%s(%s) dst=%s(%s)"):format(tostring(e.t), tostring(e.ev), tostring(e.spellId), tostring(e.spellName), tostring(e.src), tostring(e.srcCId), tostring(e.dst), tostring(e.dstCId)))
-			else
-				print(("%s %s %s src=%s dst=%s(%s)"):format(tostring(e.t), tostring(e.ev), tostring(e.msg), tostring(e.src), tostring(e.dst), tostring(e.dstCId)))
-			end
+			print(("%s %s id=%s %s src=%s dst=%s"):format(tostring(e.t), tostring(e.ev), tostring(e.spellId), tostring(e.spellName or e.msg or ""), tostring(e.src), tostring(e.dst)))
 		end
 	elseif msg == "test" then
-		-- self-test: does the combat-log event stream deliver anything at all?
-		-- attack anything (or cast a spell) once after running this
-		EpochSniffDB.selftest = {n = 0, first = nil}
-		local tf = CreateFrame("Frame")
-		tf:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-		tf:SetScript("OnEvent", function(_, _, sub, ...)
-			local s = EpochSniffDB.selftest
-			s.n = s.n + 1
-			if not s.first then
-				s.first = tostring(sub) .. " :: " .. dumpArgs(...)
-			end
-		end)
-		print("EpochSniff selftest: attack or cast something once, then /sniff testresult")
-		EpochSniffDB.selftestFrame = tf -- keep reference so it isn't GC'd
+		selftest = {n = 0}
+		print("EpochSniff: attack/cast once, then /sniff testresult")
 	elseif msg == "testresult" then
-		local s = EpochSniffDB.selftest
-		if not s then
-			print("EpochSniff: no selftest running — run /sniff test first")
+		if selftest then
+			print(("EpochSniff: %d events received; first: %s"):format(selftest.n, tostring(selftest.first)))
+			selftest = nil
 		else
-			print(("EpochSniff selftest: %d combat-log events received; first: %s"):format(s.n, tostring(s.first)))
-			if s.n == 0 then
-				print("EpochSniff: COMBAT_LOG_EVENT_UNFILTERED is NOT firing — server/client issue, not addon")
-			end
+			print("EpochSniff: run /sniff test first")
 		end
 	elseif msg == "copy" or msg == "" then
 		count()
-		print("EpochSniff: /reload, then copy WTF/Account/<ACCOUNT>/SavedVariables/EpochSniff.lua")
+		print("EpochSniff: /sniff off, /reload, then copy WTF/Account/<ACCOUNT>/SavedVariables/EpochSniff.lua")
+	else
+		print("EpochSniff: /sniff on|off|boss|clear|count|copy|debug|dump|test|testresult")
 	end
 end
 SLASH_EPOCHSNIFF1 = "/sniff"
 
--- auto-print map id once on login so the toc X-DBM-Mod-MapID can be set
-local login = CreateFrame("Frame")
-login:RegisterEvent("PLAYER_ENTERING_WORLD")
-login:SetScript("OnEvent", function()
-	print(("EpochSniff: zone=%s mapId=%s — set X-DBM-Mod-MapID in the DBM toc to this number if different"):format(GetRealZoneText(), tostring(GetCurrentMapAreaID())))
-	if not EpochSniffDB.enabled then
-		print("EpochSniff: recording is OFF — /sniff on before a boss pull, /sniff off after")
-	end
-	print("EpochSniff: /sniff test to verify the combat log delivers events on this server")
-	login:UnregisterAllEvents()
-end)
+print("EpochSniff: recording OFF; /sniff on before a pull. Limit: " .. MAX_EVENTS .. " events.")

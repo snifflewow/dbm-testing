@@ -5614,11 +5614,6 @@ do
 		return specid, specname, points
 	end
 
-	local function UnitHasTalent(unit, spell, talentGroup)
-		spell = (type(spell) == "number") and GetSpellInfo(spell) or spell
-		return LGT:UnitHasTalent(unit, spell, talentGroup)
-	end
-
 	local function GetInspectSpecialization(unit, class)
 		local spec  -- start with nil
 
@@ -5637,8 +5632,7 @@ do
 								if i == 3 then
 									index = 4
 								elseif i == 2 then
-									local points = UnitHasTalent(unit, 57881)
-									index = (points and points > 0) and 3 or 2
+									index = 2--Epoch: Feral is tank-capable without Natural Reaction.
 								end
 							else
 								index = i

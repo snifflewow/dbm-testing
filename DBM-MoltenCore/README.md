@@ -140,6 +140,53 @@ visible bar, `self:SendSync("tag", ...)` + `mod:OnSync` for raid-wide triggers (
 `Onyxia.lua`), `timer:IsStarted()` to avoid double-starting. Cancel timers in
 `mod:OnCombatEnd` if the fight can reset.
 
+### Worked example: Geddon summons adds on a fixed timer
+
+Say Epoch makes Geddon summon adds 45 s into the fight and every 45 s after (spell ID
+`88888` from EpochSniff). Add to `BaronGeddon.lua`:
+
+```lua
+local SUMMON_ADDS_ID = 88888
+local ADDS_TIMER = 45
+
+-- event list gains the summon spell:
+mod:RegisterEventsInCombat(
+	"SPELL_CAST_START 20475 19695 19659 88888",
+	"SPELL_SUMMON 88888",          -- optional: also catches the actual spawn
+	...
+)
+
+-- announcements/timers
+local warnAdds      = mod:NewSpecialWarningAdds(SUMMON_ADDS_ID, nil, nil, nil, 2, 2) -- "Adds incoming - switch target"
+local timerAdds     = mod:NewAddsTimer(ADDS_TIMER, SUMMON_ADDS_ID, nil, nil, nil, 2) -- bar that counts down to the adds
+-- variant: NewCDTimer(ADDS_TIMER, SUMMON_ADDS_ID, ...) if it repeats on a cooldown,
+--          NewTimer(ADDS_TIMER, L.TimerAdds, ...) for a one-shot bar with custom text.
+
+-- start it with the other openers
+function mod:OnCombatStart()
+	timerBomb:Start(BOMB_CD)
+	timerInferno:Start(INFERNO_CD)
+	timerIgnite:Start(IGNITE_CD)
+	timerAdds:Start()              -- first adds at 45 s
+end
+
+function mod:SPELL_CAST_START(args)
+	if args.spellId == SUMMON_ADDS_ID then
+		warnAdds:Show()
+		warnAdds:Play("bigmob")    -- exists in DBM-VPVEM
+		timerAdds:Start()          -- restart the 45 s cycle on every summon
+	end
+	-- ...existing branches...
+end
+
+-- if the adds can also spawn without the cast (e.g. at a health threshold),
+-- restart/announce there too, same pattern as UNIT_HEALTH below.
+```
+
+Localization: add `TimerAdds = "Adds"` to `SetTimerLocalization` in the `BaronGeddon`
+block (the `NewSpecialWarningAdds` text is automatic). If the timer should only appear
+for one role, pass e.g. `"Tank"` as the 2nd arg of `NewSpecialWarningAdds`.
+
 ### Adding a whole new boss
 
 1. `DBM-MoltenCore.toc`: add `<Boss>.lua` to the file list (flat, after `localization.en.lua`).

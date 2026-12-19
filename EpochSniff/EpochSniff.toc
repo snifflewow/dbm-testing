@@ -1,5 +1,5 @@
 ## Interface: 30300
-## Version: 20261214000001
+## Version: 20261219000003
 ## Title: EpochSniff
 ## Notes: Records combat log spells and monster yells to SavedVariables for DBM mod development
 ## SavedVariables: EpochSniffDB

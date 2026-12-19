@@ -1,6 +1,5 @@
--- EpochSniff: bounded, encounter-focused data collection for WoW 3.3.5a.
+-- EpochSniff: encounter-focused data collection for WoW 3.3.5a.
 local f = CreateFrame("Frame")
-local MAX_EVENTS = 20000
 local DEBUG_LIMIT = 10
 local debugRemaining = 0
 local selftest
@@ -15,8 +14,10 @@ local MAX_BOSSES = 8
 
 EpochSniffDB = type(EpochSniffDB) == "table" and EpochSniffDB or {}
 EpochSniffDB.events = type(EpochSniffDB.events) == "table" and EpochSniffDB.events or {}
--- Never resume recording/debug automatically after a reload or login.
+EpochSniffDB.raw = type(EpochSniffDB.raw) == "table" and EpochSniffDB.raw or {}
+-- Never resume recording/raw/debug automatically after a reload or login.
 EpochSniffDB.enabled = false
+EpochSniffDB.rawEnabled = false
 EpochSniffDB.debug = nil
 EpochSniffDB.selftestFrame = nil
 EpochSniffDB.selftest = nil
@@ -53,11 +54,6 @@ local function stopRecording()
 end
 
 local function record(entry)
-	if #EpochSniffDB.events >= MAX_EVENTS then
-		stopRecording()
-		print("EpochSniff: event limit reached; recording stopped. Export, then /sniff clear.")
-		return
-	end
 	entry.t = date("%H:%M:%S")
 	entry.elapsed = GetTime() - EpochSniffDB.startedAt
 	entry.session = EpochSniffDB.session
@@ -65,10 +61,21 @@ local function record(entry)
 	if combatStartedAt then entry.combatElapsed = GetTime() - combatStartedAt end
 	entry.zone, entry.mapId = zone, mapId
 	table.insert(EpochSniffDB.events, entry)
-	if #EpochSniffDB.events >= MAX_EVENTS then
-		stopRecording()
-		print("EpochSniff: event limit reached; recording stopped. Export, then /sniff clear.")
-	end
+end
+
+-- Raw mode: store the complete combat-log payload untouched, one entry per event.
+-- args keeps an explicit n because {...} truncates at the first nil in Lua 5.1.
+local function recordRaw(...)
+	local args = {}
+	local n = select("#", ...)
+	for i = 1, n do args[i] = select(i, ...) end
+	args.n = n
+	local entry = {ev = "CLEU", args = args}
+	entry.t = date("%H:%M:%S")
+	if EpochSniffDB.startedAt then entry.elapsed = GetTime() - EpochSniffDB.startedAt end
+	entry.session = EpochSniffDB.session
+	entry.zone, entry.mapId = zone, mapId
+	table.insert(EpochSniffDB.raw, entry)
 end
 
 local function sampleBossHealth(unit)
@@ -146,6 +153,9 @@ local function handleEvent(ev, ...)
 		if debugRemaining > 0 then
 			print("[sniff-raw] " .. dumpArgs(...))
 			debugRemaining = debugRemaining - 1
+		end
+		if EpochSniffDB.rawEnabled then
+			recordRaw(...)
 		end
 	end
 	if not EpochSniffDB.enabled then return end
@@ -229,22 +239,36 @@ f:SetScript("OnEvent", function(_, ev, ...)
 		EpochSniffDB.lastError = tostring(err)
 		EpochSniffDB.lastErrorArgs = ev .. " :: " .. dumpArgs(...)
 		stopRecording()
+		EpochSniffDB.rawEnabled = false
 		selftest = nil
 		print("EpochSniff: recording stopped after error: " .. tostring(err))
 	end
 end)
 
 local function count()
-	print(("EpochSniff: %d/%d events recorded (enabled=%s)"):format(#EpochSniffDB.events, MAX_EVENTS, tostring(EpochSniffDB.enabled)))
+	print(("EpochSniff: %d events recorded (enabled=%s), %d raw combat-log entries (raw=%s)"):format(#EpochSniffDB.events, tostring(EpochSniffDB.enabled), #EpochSniffDB.raw, tostring(EpochSniffDB.rawEnabled)))
+end
+
+local function rawOn()
+	if EpochSniffDB.rawEnabled then
+		print("EpochSniff: raw mode already on")
+		return
+	end
+	if not EpochSniffDB.enabled then
+		-- Raw mode works standalone; give it its own session clock if normal recording is off.
+		EpochSniffDB.session = (EpochSniffDB.session or 0) + 1
+		EpochSniffDB.startedAt = GetTime()
+	end
+	updateZone()
+	EpochSniffDB.rawEnabled = true
+	print("EpochSniff: raw combat log ON (every event, unfiltered); /sniff raw off to stop")
 end
 
 SlashCmdList["EPOCHSNIFF"] = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
-	if msg == "on" then
+	if msg == "on" or msg == "on noraw" then
 		if EpochSniffDB.enabled then
 			print("EpochSniff: already recording")
-		elseif #EpochSniffDB.events >= MAX_EVENTS then
-			print("EpochSniff: buffer full. Export, then /sniff clear.")
 		else
 			updateZone()
 			damageSeen = {}
@@ -254,7 +278,13 @@ SlashCmdList["EPOCHSNIFF"] = function(msg)
 			combatIndex = 0
 			bossHealth, trackedBosses = {}, 0
 			if UnitAffectingCombat("player") then startCombat(true) end
-			print("EpochSniff: recording ON; /sniff off after the encounter")
+			-- Raw combat log is on by default; "on noraw" opts out.
+			EpochSniffDB.rawEnabled = msg ~= "on noraw"
+			if EpochSniffDB.rawEnabled then
+				print("EpochSniff: recording ON with raw combat log; /sniff off after the encounter")
+			else
+				print("EpochSniff: recording ON (raw off); /sniff off after the encounter")
+			end
 		end
 	elseif msg == "boss" then
 		local guid = UnitGUID("target")
@@ -267,14 +297,22 @@ SlashCmdList["EPOCHSNIFF"] = function(msg)
 		end
 	elseif msg == "off" then
 		stopRecording()
-		print("EpochSniff: recording OFF")
+		EpochSniffDB.rawEnabled = false
+		print("EpochSniff: recording OFF (raw also off)")
+	elseif msg == "raw on" then
+		rawOn()
+	elseif msg == "raw off" then
+		EpochSniffDB.rawEnabled = false
+		print("EpochSniff: raw combat log OFF")
 	elseif msg == "clear" then
 		stopRecording()
+		EpochSniffDB.rawEnabled = false
 		EpochSniffDB.events = {}
+		EpochSniffDB.raw = {}
 		EpochSniffDB.errors, EpochSniffDB.lastError, EpochSniffDB.lastErrorArgs = nil, nil, nil
 		selftest, damageSeen = nil, {}
 		selectedBossGUID = nil
-		print("EpochSniff: cleared; recording OFF")
+		print("EpochSniff: cleared; recording and raw OFF")
 	elseif msg == "count" then
 		count()
 		if EpochSniffDB.lastError then print("EpochSniff last error: " .. EpochSniffDB.lastError) end
@@ -301,9 +339,9 @@ SlashCmdList["EPOCHSNIFF"] = function(msg)
 		count()
 		print("EpochSniff: /sniff off, /reload, then copy WTF/Account/<ACCOUNT>/SavedVariables/EpochSniff.lua")
 	else
-		print("EpochSniff: /sniff on|off|boss|clear|count|copy|debug|dump|test|testresult")
+		print("EpochSniff: /sniff on [noraw]|off|raw on|raw off|boss|clear|count|copy|debug|dump|test|testresult")
 	end
 end
 SLASH_EPOCHSNIFF1 = "/sniff"
 
-print("EpochSniff: recording OFF; /sniff on before a pull. Limit: " .. MAX_EVENTS .. " events.")
+print("EpochSniff: recording OFF; /sniff on before a pull (raw combat log included unless \"on noraw\"). No event limit; export and /sniff clear regularly.")

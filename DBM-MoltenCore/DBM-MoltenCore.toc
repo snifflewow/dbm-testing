@@ -1,5 +1,5 @@
 ## Interface: 30300
-## Version: 20261219000004
+## Version: 20261219000008
 ## Title:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0Molten Core|r
 ## LoadOnDemand: 1
 ## RequiredDeps: DBM-Core

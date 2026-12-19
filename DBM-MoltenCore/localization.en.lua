@@ -75,14 +75,12 @@ L:SetGeneralLocalization({
 
 L:SetWarningLocalization({
 	WarnBomb	= "Living Bomb on >%s<",
-	WarnInferno	= "Inferno - melee run out",
-	WarnIgnite	= "Ignite Mana on >%s<"
+	WarnInferno	= "Inferno - melee run out"
 })
 
 L:SetTimerLocalization({
 	TimerBomb	= "Living Bomb CD",
 	TimerInferno	= "Inferno CD",
-	TimerIgnite	= "Ignite Mana CD",
 	TimerArmageddon	= "Armageddon",
 	TimerFinalService = "Final service",
 	TimerTachmageddon = "Tachmageddon",
@@ -92,10 +90,8 @@ L:SetTimerLocalization({
 L:SetOptionLocalization({
 	WarnBomb	= "Announce Living Bomb target",
 	WarnInferno	= "Announce Inferno",
-	WarnIgnite	= "Announce Ignite Mana target",
 	TimerBomb	= "Show timer for next Living Bomb",
 	TimerInferno	= "Show timer for next Inferno",
-	TimerIgnite	= "Show timer for next Ignite Mana",
 	TimerArmageddon	= "Show timer for Armageddon at 2%",
 	TimerFinalService = "Show timer for the final-service yell during soft enrage",
 	TimerTachmageddon = "Show timer for Tachmageddon aura during soft enrage",

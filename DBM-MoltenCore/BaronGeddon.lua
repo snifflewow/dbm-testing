@@ -1,5 +1,8 @@
 local mod = DBM:NewMod("BaronGeddon", "DBM-MoltenCore")
 local L = mod:GetLocalizedStrings()
+local _, playerClass = UnitClass("player")
+-- Include Druids temporarily for testing the Ignite Mana cast warning.
+local canDispelMagic = playerClass == "PRIEST" or playerClass == "PALADIN" or playerClass == "DRUID"
 
 local LIVING_BOMB_ID = 20475
 local INFERNO_ID = 19695
@@ -7,19 +10,18 @@ local IGNITE_MANA_ID = 19659
 
 local BOMB_CD = 12
 local INFERNO_CD = 30
-local IGNITE_CD = 20
 local FINAL_SERVICE_DELAY = 60
 local TACHMAGEDDON_DELAY = 35
 local TACHMAGEDDON_AURA_DURATION = 7.5
 
-mod:SetRevision("20261214000003")
+mod:SetRevision("20261219000008")
 mod:SetCreatureID(12056)
 mod:RegisterCombat("combat")
 mod:SetUsedIcons(8)
 
 mod:RegisterEventsInCombat(
 	"SPELL_CAST_START 20475 19695 19659",
-	"SPELL_AURA_APPLIED 20475 19659",
+	"SPELL_AURA_APPLIED 20475",
 	"SPELL_AURA_REMOVED 20475",
 	"UNIT_HEALTH",
 	"CHAT_MSG_MONSTER_YELL"
@@ -29,11 +31,10 @@ local warnBomb = mod:NewTargetNoFilterAnnounce(LIVING_BOMB_ID, 4)
 local warnBombYou = mod:NewSpecialWarningYou(LIVING_BOMB_ID, nil, nil, nil, 3, 2)
 local warnBombYell = mod:NewYell(LIVING_BOMB_ID)
 local warnInferno = mod:NewSpecialWarningMove(INFERNO_ID, nil, nil, nil, 3, 2)
-local warnIgnite = mod:NewTargetNoFilterAnnounce(IGNITE_MANA_ID, 2)
+local warnIgnite = mod:NewSpecialWarningSpell(IGNITE_MANA_ID, canDispelMagic, nil, nil, 1, 2)
 
 local timerBomb = mod:NewCDTimer(BOMB_CD, LIVING_BOMB_ID, nil, nil, nil, 3)
 local timerInferno = mod:NewCDTimer(INFERNO_CD, INFERNO_ID, nil, nil, nil, 3)
-local timerIgnite = mod:NewCDTimer(IGNITE_CD, IGNITE_MANA_ID, nil, nil, nil, 5)
 
 -- Scripted soft-enrage chain; use named timers until the spell ID is known.
 local timerFinalService = mod:NewTimer(FINAL_SERVICE_DELAY, "TimerFinalService", "Interface\\Icons\\Spell_Fire_SelfDestruct", nil, nil, 6)
@@ -50,7 +51,6 @@ function mod:OnCombatStart()
 	self.vb.FinalServiceYellSeen = false
 	timerBomb:Start(BOMB_CD)
 	timerInferno:Start(INFERNO_CD)
-	timerIgnite:Start(IGNITE_CD)
 end
 
 function mod:OnCombatEnd()
@@ -106,8 +106,8 @@ function mod:SPELL_CAST_START(args)
 		warnInferno:Show()
 		warnInferno:Play("runout")
 		timerInferno:Start()
-	elseif args.spellId == IGNITE_MANA_ID then
-		timerIgnite:Start()
+	elseif args.spellId == IGNITE_MANA_ID and canDispelMagic then
+		warnIgnite:Show()
 	end
 end
 
@@ -122,8 +122,6 @@ function mod:SPELL_AURA_APPLIED(args)
 			warnBombYou:Play("runout")
 			warnBombYell:Yell()
 		end
-	elseif args.spellId == IGNITE_MANA_ID then
-		warnIgnite:Show(args.destName)
 	end
 end
 

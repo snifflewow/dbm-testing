@@ -27,8 +27,9 @@ local BONDS_RECOVERY_TIME = 2
 
 local P2_MOLTEN_UPHEAVAL_ID = 85603
 local P2_MOLTEN_UPHEAVAL_CAST_TIME = 3.5
+local INTERMISSION_CD = 75
 
-mod:SetRevision("20261214000007")
+mod:SetRevision("20261219000002")
 mod:SetCreatureID(45136)
 mod:SetUsedIcons(1, 2, 3, 4, 5, 6)
 
@@ -71,6 +72,8 @@ local phase2Counter					= mod:NewCountAnnounce(P2_MOLTEN_UPHEAVAL_ID, 2)
 
 local phase1Warn = mod:NewPhaseAnnounce(1)
 local phase2Warn = mod:NewPhaseAnnounce(2)
+-- Start-to-start cooldown; the actual yell/cast remains the phase trigger.
+local intermissionCD = mod:NewTimer(INTERMISSION_CD, "TimerIntermission", P2_MOLTEN_UPHEAVAL_ID, nil, nil, 6)
 
 mod:AddRangeFrameOption(10, EMBER_BONDS_ID)
 mod:AddSetIconOption("SetIconOnEmberBonds", EMBER_BONDS_ID, true, false, {1,2,3,4,5,6})
@@ -110,6 +113,7 @@ function mod:OnCombatStart()
 	silenceCDTimer:Start(FIRST_SHOUT_DELAY)
 	emberBondsCDTimer:Start()
 	self:StartLavaSlashCooldown(LAVA_SLASH_PULL_CD)
+	intermissionCD:Start()
 end
 
 function mod:OnCombatEnd()
@@ -117,6 +121,7 @@ function mod:OnCombatEnd()
 	self:UnscheduleMethod("AnnouncePhase1")
 	self:UnscheduleMethod("CheckBondsRecovery")
 	bondsRecovery:Stop()
+	intermissionCD:Stop()
 	if self.Options.RangeFrame then
 		DBM.RangeCheck:Hide(true)
 	end
@@ -127,6 +132,7 @@ function mod:StartBarrage()
 	self.vb.InBarrage = true
 	self.vb.P2Counter = 0
 	phase2Warn:Show()
+	intermissionCD:Start()
 	silenceCDTimer:Stop()
 	emberBondsCDTimer:Stop()
 	lavaSlashCD:Stop()
@@ -254,7 +260,8 @@ function mod:CHAT_MSG_MONSTER_YELL(msg)
 	local isPhase2 = msg == L.YellP2_1 or msg:find(L.YellP2_1) or
 		msg == L.YellP2_2 or msg:find(L.YellP2_2) or
 		msg == L.YellP2_3 or msg:find(L.YellP2_3) or
-		msg == L.YellP2_4 or msg:find(L.YellP2_4)
+		msg == L.YellP2_4 or msg:find(L.YellP2_4) or
+		msg == L.YellP2_5 or msg:find(L.YellP2_5, 1, true)
 	if isPhase2 then
 		self:StartBarrage()
 	end

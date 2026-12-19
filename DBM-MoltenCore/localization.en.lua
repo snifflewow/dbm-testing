@@ -13,7 +13,13 @@ local function stub(name, displayName)
 end
 
 stub("Lucifron", "Lucifron")
-stub("Magmadar", "Magmadar")
+L = DBM:GetModLocalization("Magmadar")
+L:SetGeneralLocalization({
+	name = "Magmadar"
+})
+L:SetTimerLocalization({
+	TimerLavaBombMelee = "Lava Bomb (Melee)"
+})
 stub("Gehennas", "Gehennas")
 stub("Garr", "Garr")
 stub("Shazzrah", "Shazzrah")
@@ -36,13 +42,26 @@ L:SetWarningLocalization({
 })
 
 L:SetTimerLocalization({
+	TimerWrap = "Fiery Web Wrap CD",
 	TimerBroodlings = "Molten Broodlings"
 })
 
 L:SetOptionLocalization({
+	WarnWrap = "Announce Fiery Web Wrap targets",
+	WarnWrapYou = "Show special warning when you are affected by Fiery Web Wrap",
+	WarnCocoon = "Show special warning to switch to Fiery Web Wrap cocoons",
+	WarnKindling = "Announce Broodmother's Kindling stacks",
+	YellWrap = "Say when you are affected by Fiery Web Wrap",
+	TimerWrap = "Show cooldown timer for Fiery Web Wrap",
 	WarnBroodlings = "Announce broodling waves when Broodmother's Kindling increases",
 	TimerBroodlings = "Show provisional 12-second timer for broodlings after Fiery Web Wrap",
 	SetIconOnWrap = "Set icons on Fiery Web Wrap targets (skull, cross)"
+})
+
+L:SetMiscLocalization({
+	FieryWebWrap = "Fiery Web Wrap",
+	Kindling = "Broodmother's Kindling",
+	YellWrap = "Fiery Web Wrap on me!"
 })
 
 ------------------

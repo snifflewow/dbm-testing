@@ -1,5 +1,5 @@
 ## Interface: 30300
-## Version: 20261214000007
+## Version: 20261219000002
 ## Title:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0Onyxia|r
 ## LoadOnDemand: 1
 ## RequiredDeps: DBM-Core

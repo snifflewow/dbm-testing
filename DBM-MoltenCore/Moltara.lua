@@ -8,7 +8,7 @@ local FIRST_WRAP_DELAY = 14
 local WRAP_CD = 24 -- Earliest observed repeat; actual intervals were 24.1-28.0s.
 local BROODLINGS_DELAY = 12
 
-mod:SetRevision("20261214000002")
+mod:SetRevision("20261214000005")
 mod:SetCreatureID(45134)
 mod:SetUsedIcons(8, 7)
 mod:RegisterCombat("combat")
@@ -21,15 +21,29 @@ mod:RegisterEventsInCombat(
 
 local warnWrap = mod:NewTargetNoFilterAnnounce(FIERY_WEB_WRAP_ID, 4)
 local warnWrapYou = mod:NewSpecialWarningYou(FIERY_WEB_WRAP_ID, nil, nil, nil, 1, 2)
-local yellWrap = mod:NewYell(FIERY_WEB_WRAP_ID)
+local yellWrap = mod:NewYell(FIERY_WEB_WRAP_ID, L.YellWrap)
 local warnCocoon = mod:NewSpecialWarningSwitch(FIERY_WEB_WRAP_ID, "Dps", nil, nil, 1, 2)
 local warnKindling = mod:NewStackAnnounce(KINDLING_ID, 3)
 local warnBroodlings = mod:NewAnnounce("WarnBroodlings", 3, KINDLING_ID)
 
-local timerWrap = mod:NewCDTimer(WRAP_CD, FIERY_WEB_WRAP_ID, nil, nil, nil, 3)
+local timerWrap = mod:NewCDTimer(WRAP_CD, FIERY_WEB_WRAP_ID, "TimerWrap", nil, nil, 3)
 local timerBroodlings = mod:NewTimer(BROODLINGS_DELAY, "TimerBroodlings", KINDLING_ID, nil, nil, 1)
 
 mod:AddSetIconOption("SetIconOnWrap", FIERY_WEB_WRAP_ID, true, false, { 8, 7 })
+
+-- Epoch's custom spell IDs can resolve to unrelated names in the client.
+-- Keep the event IDs and saved option keys, but use explicit encounter labels.
+warnWrap:SetText(L.FieryWebWrap)
+warnWrapYou:SetText(L.FieryWebWrap)
+warnCocoon:SetText(L.FieryWebWrap)
+warnKindling:SetText(L.Kindling)
+L.options[warnWrap.option] = L.options.WarnWrap
+L.options[warnWrapYou.option] = L.options.WarnWrapYou
+L.options[warnCocoon.option] = L.options.WarnCocoon
+L.options[warnKindling.option] = L.options.WarnKindling
+L.options[yellWrap.option] = L.options.YellWrap
+L.options[timerWrap.option] = L.options.TimerWrap
+
 mod.vb.WrapIcon = 8
 mod.vb.WrapTargets = {}
 

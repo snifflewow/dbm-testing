@@ -1,5 +1,5 @@
 ## Interface: 30300
-## Version: 20261214000003
+## Version: 20261219000004
 ## Title:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0Molten Core|r
 ## LoadOnDemand: 1
 ## RequiredDeps: DBM-Core
@@ -16,14 +16,14 @@
 
 localization.en.lua
 
-Lucifron.lua
-Magmadar.lua
-Gehennas.lua
+Moltara.lua
 Garr.lua
 BaronGeddon.lua
 Shazzrah.lua
-Moltara.lua
 Magmaw.lua
+Gehennas.lua
 Golemagg.lua
+Lucifron.lua
+Magmadar.lua
 Majordomo.lua
 Ragnaros.lua

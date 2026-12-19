@@ -11,11 +11,13 @@ L:SetGeneralLocalization({
 
 L:SetOptionLocalization({
 	SoundLavaSlashReady = "Play a ping when Lava Slash's cooldown expires",
-	TimerBondsRecovery = "Show the two-second recovery window after Bonds finish (not an Upheaval cast prediction)"
+	TimerBondsRecovery = "Show the two-second recovery window after Bonds finish (not an Upheaval cast prediction)",
+	TimerIntermission = "Show cooldown timer for the next intermission"
 })
 
 L:SetTimerLocalization({
-	TimerBondsRecovery = "Bonds recovery"
+	TimerBondsRecovery = "Bonds recovery",
+	TimerIntermission = "Intermission"
 })
 
 L:SetMiscLocalization({
@@ -23,6 +25,7 @@ L:SetMiscLocalization({
 	YellP2_2 = "You will all be crushed under my might!",
 	YellP2_3 = "Give in and kneel!",
 	YellP2_4 = "I tire of these games, this ends now!",
+	YellP2_5 = "No match for me!",
 })
 
 ----------------------------

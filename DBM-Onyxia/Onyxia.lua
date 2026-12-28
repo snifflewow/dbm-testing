@@ -7,12 +7,12 @@ local FLAME_BREATH_ID = 18435
 local FLAME_BREATH_CD = 13.3
 
 local DEEP_BREATH_ID = 18584
--- local DEEP_BREATH_CD = 33
+local DEEP_BREATH_CD = 40
 local DEEP_BREATH_CAST_TIME = 4
 
 local FIREBALL_ID = 18392
 
-mod:SetRevision("20260103175316")
+mod:SetRevision("20261228000001")
 mod:SetCreatureID(45133)
 mod:RegisterCombat("combat")
 mod:SetUsedIcons(8)
@@ -30,7 +30,7 @@ local flyPhaseWarn			= mod:NewPhaseAnnounce(2)
 
 local flameBreathCD			= mod:NewCDTimer(FLAME_BREATH_CD, FLAME_BREATH_ID, nil, nil, nil, 5)
 
--- local deepBreathCD			= mod:NewCDTimer(DEEP_BREATH_CD, DEEP_BREATH_ID, nil, nil, nil, 2)
+local deepBreathCD			= mod:NewCDTimer(DEEP_BREATH_CD, DEEP_BREATH_ID, nil, nil, nil, 2)
 local deepBreathWarn		= mod:NewSpecialWarningSpell(DEEP_BREATH_ID, nil, nil, nil, 2, 2)
 local deepBreathCastTimer	= mod:NewCastTimer(DEEP_BREATH_CAST_TIME, DEEP_BREATH_ID, nil, nil, nil, 2)
 
@@ -83,7 +83,7 @@ function mod:SPELL_CAST_START(args)
 		deepBreathWarn:Show()
 		deepBreathWarn:Play("breathsoon")
 		deepBreathCastTimer:Start()
-		-- deepBreathCD:Start()
+		deepBreathCD:Start()
 	elseif args.spellId == FIREBALL_ID then
 		self:SendSync("Fireball", args.sourceGUID)
 		if self:AntiSpam(2, 1) then
@@ -114,11 +114,12 @@ function mod:UNIT_HEALTH(uId)
 		self:SendSync("PrePhase2_2")
 	end
 
-	if not self.vb.WarnedLand1 and UnitHealth(uId) / UnitHealthMax(uId) <= 0.65 then
+	-- Warn five percentage points before the 65% and 30% landings.
+	if not self.vb.WarnedLand1 and UnitHealth(uId) / UnitHealthMax(uId) <= 0.70 then
 		self:SendSync("PrePhase1")
 	end
 
-	if not self.vb.WarnedLand2 and UnitHealth(uId) / UnitHealthMax(uId) <= 0.25 then
+	if not self.vb.WarnedLand2 and UnitHealth(uId) / UnitHealthMax(uId) <= 0.35 then
 		self:SendSync("PrePhase1_2")
 	end
 end
@@ -155,7 +156,7 @@ function mod:OnSync(msg, guid, sender)
 		end
 		flyPhaseWarn:Show()
 		flameBreathCD:Stop()
-		-- deepBreathCD:Start()
+		-- The first Deep Breath is not timed; start its cooldown on each cast.
 	elseif msg == "Phase1" then
 		self:SetStage(1)
 		if not self.vb.WarnedLand1 then
@@ -164,7 +165,7 @@ function mod:OnSync(msg, guid, sender)
 			self.vb.WarnedLand2 = true
 		end
 		groundPhaseWarn:Show()
-		-- deepBreathCD:Stop()
+		deepBreathCD:Stop()
 	elseif msg == "Fireball" and sender and self:AntiSpam(2, 1) then
 		self:ScheduleMethod(0.15, "FireballTargetScanner", guid)
 	end

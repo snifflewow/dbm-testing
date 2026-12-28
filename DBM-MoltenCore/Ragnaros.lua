@@ -1,29 +1,27 @@
--- TODO(Epoch): fill in from EpochSniff data — spell IDs, yells, timers, submerge logic.
--- Placeholder so the mod loads; replace every *_ID / *_CD below with real values.
 local mod	= DBM:NewMod("Ragnaros", "DBM-MoltenCore")
-local L		= mod:GetLocalizedStrings()
 
--- mod:SetRevision("20261213120000")
+local WRATH_ID = 20566
+local WRATH_FIRST = 25
+-- Cooldown, not an exact next-cast prediction; actual casts may vary slightly.
+-- Provisional duration based on current Epoch observations.
+local WRATH_CD = 60
+
+mod:SetRevision("20261228000000")
 mod:SetCreatureID(11502)
 mod:RegisterCombat("combat")
 
--- mod:RegisterEventsInCombat(
--- 	"SPELL_CAST_START <id>",
--- 	"SPELL_AURA_APPLIED <id>",
--- 	"CHAT_MSG_MONSTER_YELL",
--- 	"UNIT_DIED"
--- )
+mod:RegisterEventsInCombat(
+	"SPELL_CAST_SUCCESS 20566"
+)
 
--- local warnSomething	= mod:NewSpecialWarningSpell(<id>, nil, nil, nil, 2, 2)
--- local timerSomething	= mod:NewCDTimer(<cd>, <id>, nil, nil, nil, 3)
+local timerWrath = mod:NewCDTimer(WRATH_CD, WRATH_ID, nil, nil, nil, 2)
 
--- function mod:OnCombatStart()
--- 	timerSomething:Start()
--- end
+function mod:OnCombatStart()
+	timerWrath:Start(WRATH_FIRST)
+end
 
--- function mod:SPELL_CAST_START(args)
--- 	if args.spellId == <id> then
--- 		warnSomething:Show()
--- 		timerSomething:Start()
--- 	end
--- end
+function mod:SPELL_CAST_SUCCESS(args)
+	if args.spellId == WRATH_ID then
+		timerWrath:Start()
+	end
+end

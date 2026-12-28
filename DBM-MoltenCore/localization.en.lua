@@ -26,7 +26,13 @@ stub("Shazzrah", "Shazzrah")
 stub("Magmaw", "Magmaw")
 stub("Golemagg", "Golemagg the Incinerator")
 stub("Majordomo", "Majordomo Executus")
-stub("Ragnaros", "Ragnaros")
+L = DBM:GetModLocalization("Ragnaros")
+L:SetGeneralLocalization({
+	name = "Ragnaros"
+})
+L:SetOptionLocalization({
+	SoundWrathCast = "Play a sound when Wrath of Ragnaros is cast (melee and off-tank step in)"
+})
 
 ------------------
 --  Moltara     --
